@@ -1,0 +1,92 @@
+### Roteiro de testes (extensão REST Client do VS Code). Rode após: npm run db:reset
+@base = http://localhost:3000
+
+### 1. Configuração: limite semanal (seeder já cria 100)
+GET {{base}}/configuracao
+
+###
+PUT {{base}}/configuracao
+Content-Type: application/json
+
+{ "cargaMaximaSemanal": 100, "dataVigencia": "2026-10-01" }
+
+### 2. Atletas
+GET {{base}}/jogadores
+
+###
+POST {{base}}/jogadores
+Content-Type: application/json
+
+{ "nome": "Pedro Henrique", "posicao": "G" }
+
+### Posição inválida -> 400
+POST {{base}}/jogadores
+Content-Type: application/json
+
+{ "nome": "Teste", "posicao": "X" }
+
+### 3. Registrar treino válido (carga esperada: (60/10)*8*1.5 = 72)
+POST {{base}}/treinos
+Content-Type: application/json
+
+{ "codigo": "T-0021", "jogadorId": 1, "dataTreino": "2026-10-19T09:00:00Z", "tipo": "F", "duracaoMin": 60, "intensidade": 8 }
+
+### Código duplicado -> 409
+POST {{base}}/treinos
+Content-Type: application/json
+
+{ "codigo": "T-0001", "jogadorId": 1, "dataTreino": "2026-10-19", "tipo": "F", "duracaoMin": 60, "intensidade": 8 }
+
+### Intensidade inválida -> 400
+POST {{base}}/treinos
+Content-Type: application/json
+
+{ "codigo": "T-0099", "jogadorId": 1, "dataTreino": "2026-10-19", "tipo": "F", "duracaoMin": 60, "intensidade": 11 }
+
+### Duração não positiva -> 400
+POST {{base}}/treinos
+Content-Type: application/json
+
+{ "codigo": "T-0098", "jogadorId": 1, "dataTreino": "2026-10-19", "tipo": "T", "duracaoMin": 0, "intensidade": 5 }
+
+### Jogador inexistente -> 404
+POST {{base}}/treinos
+Content-Type: application/json
+
+{ "codigo": "T-0097", "jogadorId": 999, "dataTreino": "2026-10-19", "tipo": "E", "duracaoMin": 60, "intensidade": 5 }
+
+### Jogador inativo (id 7) -> 409
+POST {{base}}/treinos
+Content-Type: application/json
+
+{ "codigo": "T-0096", "jogadorId": 7, "dataTreino": "2026-10-19", "tipo": "E", "duracaoMin": 60, "intensidade": 5 }
+
+### 4. Listagens e filtros
+GET {{base}}/treinos?tipo=F&dataInicio=2026-10-05&dataFim=2026-10-11
+
+###
+GET {{base}}/treinos/jogador/1
+
+### 5. Relatório: semana 1 (2 em risco; Bruno Lima = 100 não é risco)
+GET {{base}}/relatorios/semanal?data=2026-10-05
+
+### Relatório: semana 2 (1 em risco) - qualquer dia da semana vale
+GET {{base}}/relatorios/semanal?data=2026-10-14
+
+### Semana sem treinos (tratamento de semana vazia)
+GET {{base}}/relatorios/semanal?data=2026-09-07
+
+### Data inválida -> 400
+GET {{base}}/relatorios/semanal?data=2026-13-40
+
+### 6. Excluir treino (200) e repetir (404)
+DELETE {{base}}/treinos/T-0021
+
+###
+DELETE {{base}}/treinos/T-0021
+
+### 7. Desativar atleta (histórico preservado)
+PATCH {{base}}/jogadores/3/desativar
+
+###
+GET {{base}}/treinos/jogador/3
